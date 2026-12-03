@@ -1,0 +1,9 @@
+services:
+  api:
+    container_name: inventarioapi
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: inventarioapi:1.0
+    ports:
+      - "8084:8080"

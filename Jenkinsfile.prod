@@ -1,0 +1,64 @@
+pipeline {
+    agent any
+    options {
+        skipDefaultCheckout()
+    }
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+        stage('Build') {
+            steps {
+                sh 'chmod +x mvnw && ./mvnw -B -DskipTests package'
+            }
+        }
+        stage('Tests') {
+            steps {
+                sh './mvnw -B test'
+            }
+        }
+        stage('SonarQube') {
+            steps {
+                withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+                    sh '''
+                        sonar-scanner \
+                          -Dsonar.projectKey=inventarioapi \
+                          -Dsonar.host.url=http://sonarqube:9000 \
+                          -Dsonar.login=$SONAR_TOKEN \
+                          -Dsonar.qualitygate.wait=true
+                    '''
+                }
+            }
+        }
+        stage('Dependency Check') {
+            steps {
+                withCredentials([string(credentialsId: 'nvd-api-key', variable: 'NVD_API_KEY')]) {
+                    sh '''
+                        ./mvnw -B org.owasp:dependency-check-maven:12.1.0:check \
+                          -DfailBuildOnCVSS=11 \
+                          -DnvdApiKey=$NVD_API_KEY \
+                          -DdataDirectory=/var/jenkins_home/dependency-check-data \
+                          -Dformat=ALL
+                    '''
+                }
+            }
+        }
+        stage('Packaging') {
+            steps {
+                sh 'docker build -t inventarioapi:1.0 .'
+            }
+        }
+        stage('Deploy') {
+            steps {
+                sh '''
+                    docker rm -f inventarioapi || true
+                    docker compose up -d --build
+                    sleep 12
+                    docker logs inventarioapi
+                '''
+            }
+        }
+    }
+}
