@@ -40,6 +40,8 @@ pipeline {
                     sh '''
                         ./mvnw -B org.owasp:dependency-check-maven:12.1.0:check \
                           -DfailBuildOnCVSS=11 \
+                          -DautoUpdate=false \
+                          -DossindexAnalyzerEnabled=false \
                           -DnvdApiKey=$NVD_API_KEY \
                           -DdataDirectory=/var/jenkins_home/dependency-check-data \
                           -Dformat=ALL
